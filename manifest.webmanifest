@@ -1,7 +1,7 @@
 {
   "name": "TrinkTracker",
   "short_name": "TrinkTracker",
-  "description": "Schnelles Trink- und Urinier-Tagebuch mit kompakter 30-Tage-Ansicht",
+  "description": "Schnelles Trink-, Klo- und Salz-Tagebuch mit kompakter 30-Tage-Ansicht",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

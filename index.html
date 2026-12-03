@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="TrinkTracker" />
-  <meta name="theme-color" content="#F5F6F8" />
+  <meta name="theme-color" content="#F3F5F8" />
   <meta name="format-detection" content="telephone=no" />
 
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -29,9 +29,13 @@
               <span class="legend-icon drink-text">💧</span>
               <span class="legend-ramp drink-ramp"></span>
             </span>
-            <span class="legend-group" title="Urinieren: hell = wenig, dunkel = viel">
+            <span class="legend-group" title="Klo: hell = wenig, dunkel = viel">
               <span class="legend-icon urine-text">●</span>
               <span class="legend-ramp urine-ramp"></span>
+            </span>
+            <span class="legend-group" title="Salz: hell = wenig, dunkel = viel">
+              <span class="legend-icon salt-text">◆</span>
+              <span class="legend-ramp salt-ramp"></span>
             </span>
           </div>
         </div>
@@ -54,7 +58,10 @@
           <span class="axis-tick" style="left: 75%">18</span>
           <span class="axis-tick axis-tick-end" style="left: 100%">24</span>
         </div>
-        <div class="axis-total-label">ml</div>
+        <div class="axis-totals-head">
+          <span class="axis-total-ml">ml</span>
+          <span class="axis-total-salt">g</span>
+        </div>
       </div>
     </header>
 
@@ -97,11 +104,12 @@
         </div>
       </div>
 
-      <!-- Quick Type & Day Switcher inside sheet -->
+      <!-- Quick Type Switcher inside sheet -->
       <div class="sheet-switchers">
-        <div class="segmented" id="typeSwitch">
+        <div class="segmented segmented-3" id="typeSwitch">
           <button type="button" class="seg-btn" data-type="drink">💧 Trinken</button>
-          <button type="button" class="seg-btn" data-type="urine">● Urinieren</button>
+          <button type="button" class="seg-btn" data-type="urine">● Klo</button>
+          <button type="button" class="seg-btn" data-type="salt">◆ Salz</button>
         </div>
       </div>
 
@@ -144,12 +152,12 @@
 
         <!-- Custom Amount Controls -->
         <div class="custom-amount-row">
-          <button id="customMinusBtn" class="step-btn" type="button" aria-label="50 ml weniger">−50</button>
+          <button id="customMinusBtn" class="step-btn" type="button" aria-label="Weniger">−50</button>
           <div class="custom-input-wrap">
-            <input id="customAmountInput" class="custom-amount-input" type="number" inputmode="numeric" min="10" max="2000" step="10" value="250" />
-            <span class="custom-unit">ml</span>
+            <input id="customAmountInput" class="custom-amount-input" type="number" inputmode="decimal" min="0.1" max="3000" step="10" value="250" />
+            <span id="customUnitLabel" class="custom-unit">ml</span>
           </div>
-          <button id="customPlusBtn" class="step-btn" type="button" aria-label="50 ml mehr">+50</button>
+          <button id="customPlusBtn" class="step-btn" type="button" aria-label="Mehr">+50</button>
           <button id="customSaveBtn" class="primary-save-btn" type="button">Speichern</button>
         </div>
 
@@ -172,9 +180,10 @@
 
       <div id="dayEntriesList" class="day-entries-list"></div>
 
-      <div class="day-sheet-actions">
-        <button id="dayAddDrinkBtn" class="day-add-btn drink-btn" type="button">💧 + Trinken</button>
-        <button id="dayAddUrineBtn" class="day-add-btn urine-btn" type="button">● + Urinieren</button>
+      <div class="day-sheet-actions day-sheet-actions-3">
+        <button id="dayAddDrinkBtn" class="day-add-btn drink-btn" type="button">💧 Trinken</button>
+        <button id="dayAddUrineBtn" class="day-add-btn urine-btn" type="button">● Klo</button>
+        <button id="dayAddSaltBtn" class="day-add-btn salt-btn" type="button">◆ Salz</button>
       </div>
     </div>
   </div>
@@ -198,8 +207,12 @@
           <div id="drinkScalePreview" class="legend-swatches"></div>
         </div>
         <div class="legend-scale-row">
-          <span class="legend-scale-name">● Urinieren</span>
+          <span class="legend-scale-name">● Klo</span>
           <div id="urineScalePreview" class="legend-swatches"></div>
+        </div>
+        <div class="legend-scale-row">
+          <span class="legend-scale-name">◆ Salz (g)</span>
+          <div id="saltScalePreview" class="legend-swatches"></div>
         </div>
       </div>
 

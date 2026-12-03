@@ -2,29 +2,69 @@
   "use strict";
 
   const STORAGE_KEY = "trinktracker_entries_v1";
-  const PRESET_AMOUNTS = [100, 200, 300, 400, 500];
+  const VALID_TYPES = new Set(["drink", "urine", "salt"]);
   const MONTH_NAMES = [
     "Januar", "Februar", "März", "April", "Mai", "Juni",
     "Juli", "August", "September", "Oktober", "November", "Dezember"
   ];
   const WEEKDAY_SHORT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
-  // Color stops: light (small amount) -> dark (large amount)
-  const DRINK_STOPS = [
-    { ml: 100, rgb: [186, 230, 253] }, // #bae6fd
-    { ml: 200, rgb: [96, 165, 250] },  // #60a5fa
-    { ml: 300, rgb: [37, 99, 235] },   // #2563eb
-    { ml: 400, rgb: [29, 78, 216] },   // #1d4ed8
-    { ml: 500, rgb: [30, 58, 138] }    // #1e3a8a
-  ];
-
-  const URINE_STOPS = [
-    { ml: 100, rgb: [254, 240, 138] }, // #fef08a
-    { ml: 200, rgb: [250, 204, 21] },  // #facc15
-    { ml: 300, rgb: [245, 158, 11] },  // #f59e0b
-    { ml: 400, rgb: [217, 119, 6] },   // #d97706
-    { ml: 500, rgb: [146, 64, 14] }    // #92400e
-  ];
+  const TYPE_CONFIG = {
+    drink: {
+      label: "Trinken",
+      icon: "💧",
+      unit: "ml",
+      presets: [100, 200, 300, 400, 500],
+      step: 50,
+      defaultCustom: 250,
+      min: 10,
+      max: 3000,
+      accent: "#2563eb",
+      stops: [
+        { val: 100, rgb: [186, 230, 253] }, // #bae6fd
+        { val: 200, rgb: [96, 165, 250] },  // #60a5fa
+        { val: 300, rgb: [37, 99, 235] },   // #2563eb
+        { val: 400, rgb: [29, 78, 216] },   // #1d4ed8
+        { val: 500, rgb: [30, 58, 138] }    // #1e3a8a
+      ]
+    },
+    urine: {
+      label: "Klo",
+      icon: "●",
+      unit: "ml",
+      presets: [100, 200, 300, 400, 500],
+      step: 50,
+      defaultCustom: 250,
+      min: 10,
+      max: 3000,
+      accent: "#d97706",
+      stops: [
+        { val: 100, rgb: [254, 240, 138] }, // #fef08a
+        { val: 200, rgb: [250, 204, 21] },  // #facc15
+        { val: 300, rgb: [245, 158, 11] },  // #f59e0b
+        { val: 400, rgb: [217, 119, 6] },   // #d97706
+        { val: 500, rgb: [146, 64, 14] }    // #92400e
+      ]
+    },
+    salt: {
+      label: "Salz",
+      icon: "◆",
+      unit: "g",
+      presets: [0.5, 1, 2, 3, 5],
+      step: 0.5,
+      defaultCustom: 1.5,
+      min: 0.1,
+      max: 30,
+      accent: "#db2777",
+      stops: [
+        { val: 0.5, rgb: [251, 207, 232] }, // #fbcfe8
+        { val: 1, rgb: [244, 114, 182] },   // #f472b6
+        { val: 2, rgb: [219, 39, 119] },    // #db2777
+        { val: 3, rgb: [190, 24, 93] },     // #be185d
+        { val: 5, rgb: [131, 24, 67] }      // #831843
+      ]
+    }
+  };
 
   // App state
   let entries = loadEntries();
@@ -70,6 +110,7 @@
   const scrubberThumb = document.getElementById("scrubberThumb");
   const amountPresetsEl = document.getElementById("amountPresets");
   const customAmountInput = document.getElementById("customAmountInput");
+  const customUnitLabel = document.getElementById("customUnitLabel");
   const customMinusBtn = document.getElementById("customMinusBtn");
   const customPlusBtn = document.getElementById("customPlusBtn");
   const customSaveBtn = document.getElementById("customSaveBtn");
@@ -83,6 +124,7 @@
   const dayCloseBtn = document.getElementById("dayCloseBtn");
   const dayAddDrinkBtn = document.getElementById("dayAddDrinkBtn");
   const dayAddUrineBtn = document.getElementById("dayAddUrineBtn");
+  const dayAddSaltBtn = document.getElementById("dayAddSaltBtn");
 
   // Menu sheet DOM
   const menuBtn = document.getElementById("menuBtn");
@@ -90,15 +132,26 @@
   const menuCloseBtn = document.getElementById("menuCloseBtn");
   const drinkScalePreview = document.getElementById("drinkScalePreview");
   const urineScalePreview = document.getElementById("urineScalePreview");
+  const saltScalePreview = document.getElementById("saltScalePreview");
   const exportCsvBtn = document.getElementById("exportCsvBtn");
   const exportJsonBtn = document.getElementById("exportJsonBtn");
   const importJsonInput = document.getElementById("importJsonInput");
   const loadDemoBtn = document.getElementById("loadDemoBtn");
   const clearAllBtn = document.getElementById("clearAllBtn");
 
-  /* ==================== DATE & TIME HELPERS ==================== */
+  /* ==================== FORMATTING & DATE HELPERS ==================== */
   function pad2(n) {
     return String(n).padStart(2, "0");
+  }
+
+  function formatNumberDE(num) {
+    const rounded = Math.round(num * 10) / 10;
+    return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace(".", ",");
+  }
+
+  function formatAmountWithUnit(type, amount) {
+    const cfg = TYPE_CONFIG[type] || TYPE_CONFIG.drink;
+    return `${formatNumberDE(amount)} ${cfg.unit}`;
   }
 
   function dateToKey(date) {
@@ -167,21 +220,22 @@
   }
 
   /* ==================== COLOR INTERPOLATION ==================== */
-  function getColorForAmount(type, amountMl) {
-    const stops = type === "drink" ? DRINK_STOPS : URINE_STOPS;
-    const ml = Math.max(50, Number(amountMl) || 100);
-    if (ml <= stops[0].ml) {
+  function getColorForAmount(type, amount) {
+    const cfg = TYPE_CONFIG[type] || TYPE_CONFIG.drink;
+    const stops = cfg.stops;
+    const v = Math.max(stops[0].val, Number(amount) || stops[0].val);
+    if (v <= stops[0].val) {
       return `rgb(${stops[0].rgb.join(",")})`;
     }
     const last = stops[stops.length - 1];
-    if (ml >= last.ml) {
+    if (v >= last.val) {
       return `rgb(${last.rgb.join(",")})`;
     }
     for (let i = 0; i < stops.length - 1; i++) {
       const a = stops[i];
       const b = stops[i + 1];
-      if (ml >= a.ml && ml <= b.ml) {
-        const t = (ml - a.ml) / (b.ml - a.ml);
+      if (v >= a.val && v <= b.val) {
+        const t = (v - a.val) / (b.val - a.val);
         const r = Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * t);
         const g = Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * t);
         const bl = Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * t);
@@ -191,11 +245,14 @@
     return `rgb(${last.rgb.join(",")})`;
   }
 
-  function getTextColorForAmount(type, amountMl) {
+  function getTextColorForAmount(type, amount) {
     if (type === "drink") {
-      return amountMl <= 200 ? "#0c4a6e" : "#ffffff";
+      return amount <= 200 ? "#0c4a6e" : "#ffffff";
     }
-    return amountMl <= 300 ? "#451a03" : "#ffffff";
+    if (type === "urine") {
+      return amount <= 300 ? "#451a03" : "#ffffff";
+    }
+    return amount <= 1 ? "#831843" : "#ffffff";
   }
 
   /* ==================== STORAGE ==================== */
@@ -210,7 +267,7 @@
           e &&
           typeof e.id === "string" &&
           typeof e.date === "string" &&
-          (e.type === "drink" || e.type === "urine") &&
+          VALID_TYPES.has(e.type) &&
           typeof e.minutes === "number" &&
           typeof e.amount === "number"
       );
@@ -275,7 +332,6 @@
       const dateObj = keyToDate(key);
       const monthKey = `${dateObj.getFullYear()}-${dateObj.getMonth()}`;
 
-      // Show subtle month separator whenever the month changes (skip for very first row unless scrolling multiple months? Showing a crisp month header at top AND at every month boundary makes months instantly distinguishable)
       if (monthKey !== prevMonthKey) {
         if (i > 0) {
           const divider = document.createElement("div");
@@ -289,6 +345,7 @@
       const dayItems = byDate.get(key) || [];
       let drinkSum = 0;
       let urineSum = 0;
+      let saltSum = 0;
 
       const row = document.createElement("div");
       row.className = "day-row";
@@ -313,6 +370,9 @@
       const urineLane = document.createElement("div");
       urineLane.className = "lane lane-urine";
 
+      const saltLane = document.createElement("div");
+      saltLane.className = "lane lane-salt";
+
       for (const item of dayItems) {
         const mark = document.createElement("span");
         mark.className = "event-mark";
@@ -324,15 +384,20 @@
           drinkSum += item.amount;
           if (item.amount <= 140) mark.classList.add("is-pale-drink");
           drinkLane.appendChild(mark);
-        } else {
+        } else if (item.type === "urine") {
           urineSum += item.amount;
           if (item.amount <= 160) mark.classList.add("is-pale-urine");
           urineLane.appendChild(mark);
+        } else if (item.type === "salt") {
+          saltSum += item.amount;
+          if (item.amount <= 0.8) mark.classList.add("is-pale-salt");
+          saltLane.appendChild(mark);
         }
       }
 
       track.appendChild(drinkLane);
       track.appendChild(urineLane);
+      track.appendChild(saltLane);
 
       if (key === todayKey) {
         const nowLine = document.createElement("div");
@@ -343,18 +408,34 @@
 
       row.appendChild(track);
 
+      // Right totals: ml column (drink + klo stacked) & g column (salt)
       const totals = document.createElement("div");
       totals.className = "day-totals";
+
+      const totalsMl = document.createElement("div");
+      totalsMl.className = "day-totals-ml";
+
       const drinkSpan = document.createElement("span");
       drinkSpan.className = `total-val ${drinkSum > 0 ? "total-drink" : "total-empty"}`;
-      drinkSpan.textContent = drinkSum > 0 ? String(drinkSum) : "·";
+      drinkSpan.textContent = drinkSum > 0 ? String(Math.round(drinkSum)) : "·";
 
       const urineSpan = document.createElement("span");
       urineSpan.className = `total-val ${urineSum > 0 ? "total-urine" : "total-empty"}`;
-      urineSpan.textContent = urineSum > 0 ? String(urineSum) : "·";
+      urineSpan.textContent = urineSum > 0 ? String(Math.round(urineSum)) : "·";
 
-      totals.appendChild(drinkSpan);
-      totals.appendChild(urineSpan);
+      totalsMl.appendChild(drinkSpan);
+      totalsMl.appendChild(urineSpan);
+
+      const totalsSalt = document.createElement("div");
+      totalsSalt.className = "day-totals-salt";
+
+      const saltSpan = document.createElement("span");
+      saltSpan.className = `total-val ${saltSum > 0 ? "total-salt" : "total-empty"}`;
+      saltSpan.textContent = saltSum > 0 ? formatNumberDE(saltSum) : "·";
+      totalsSalt.appendChild(saltSpan);
+
+      totals.appendChild(totalsMl);
+      totals.appendChild(totalsSalt);
       row.appendChild(totals);
 
       frag.appendChild(row);
@@ -386,7 +467,11 @@
           <span class="quick-btn-plus">+</span>
         </button>
         <button type="button" class="quick-btn quick-btn-urine" data-date="${dateKey}" data-type="urine">
-          <span class="quick-btn-left"><span>●</span><span>Urin</span></span>
+          <span class="quick-btn-left"><span>●</span><span>Klo</span></span>
+          <span class="quick-btn-plus">+</span>
+        </button>
+        <button type="button" class="quick-btn quick-btn-salt" data-date="${dateKey}" data-type="salt">
+          <span class="quick-btn-left"><span>◆</span><span>Salz</span></span>
           <span class="quick-btn-plus">+</span>
         </button>
       `;
@@ -395,22 +480,21 @@
   }
 
   function renderScalePreviews() {
-    drinkScalePreview.innerHTML = "";
-    urineScalePreview.innerHTML = "";
-    for (const ml of PRESET_AMOUNTS) {
-      const dp = document.createElement("span");
-      dp.className = "legend-swatch-pill";
-      dp.textContent = String(ml);
-      dp.style.backgroundColor = getColorForAmount("drink", ml);
-      dp.style.color = getTextColorForAmount("drink", ml);
-      drinkScalePreview.appendChild(dp);
-
-      const up = document.createElement("span");
-      up.className = "legend-swatch-pill";
-      up.textContent = String(ml);
-      up.style.backgroundColor = getColorForAmount("urine", ml);
-      up.style.color = getTextColorForAmount("urine", ml);
-      urineScalePreview.appendChild(up);
+    const targets = [
+      { type: "drink", el: drinkScalePreview },
+      { type: "urine", el: urineScalePreview },
+      { type: "salt", el: saltScalePreview }
+    ];
+    for (const t of targets) {
+      t.el.innerHTML = "";
+      for (const val of TYPE_CONFIG[t.type].presets) {
+        const pill = document.createElement("span");
+        pill.className = "legend-swatch-pill";
+        pill.textContent = formatNumberDE(val);
+        pill.style.backgroundColor = getColorForAmount(t.type, val);
+        pill.style.color = getTextColorForAmount(t.type, val);
+        t.el.appendChild(pill);
+      }
     }
   }
 
@@ -418,9 +502,10 @@
   function openQuickEntry(dateKey, type, editEntry) {
     entryState.open = true;
     entryState.dateKey = dateKey;
-    entryState.type = type;
+    entryState.type = VALID_TYPES.has(type) ? type : "drink";
     entryState.editId = editEntry ? editEntry.id : null;
 
+    const cfg = TYPE_CONFIG[entryState.type];
     const isToday = dateKey === getOffsetDateKey(0);
     if (editEntry) {
       entryState.minutes = editEntry.minutes;
@@ -428,7 +513,7 @@
       entryState.multiMode = false;
     } else {
       entryState.minutes = isToday ? getCurrentMinutes() : entryState.lastManualMinutes;
-      customAmountInput.value = "250";
+      customAmountInput.value = String(cfg.defaultCustom);
     }
 
     syncEntrySheetUI();
@@ -443,12 +528,12 @@
   }
 
   function syncEntrySheetUI() {
-    const isDrink = entryState.type === "drink";
+    const cfg = TYPE_CONFIG[entryState.type];
     const isToday = entryState.dateKey === getOffsetDateKey(0);
 
     entryTitle.textContent = entryState.editId
-      ? (isDrink ? "Trinken bearbeiten" : "Urinieren bearbeiten")
-      : (isDrink ? "Trinken eintragen" : "Urinieren eintragen");
+      ? `${cfg.label} bearbeiten`
+      : `${cfg.label} eintragen`;
     entryDateLabel.textContent = formatDayLabel(entryState.dateKey);
 
     multiModeBtn.classList.toggle("active", entryState.multiMode);
@@ -459,9 +544,9 @@
 
     // Type switcher
     typeSwitch.querySelectorAll(".seg-btn").forEach((btn) => {
-      btn.classList.remove("active-drink", "active-urine");
+      btn.classList.remove("active-drink", "active-urine", "active-salt");
       if (btn.dataset.type === entryState.type) {
-        btn.classList.add(isDrink ? "active-drink" : "active-urine");
+        btn.classList.add(`active-${entryState.type}`);
       }
     });
 
@@ -470,30 +555,41 @@
     timeDisplay.textContent = timeStr;
     nativeTimeInput.value = timeStr;
     const pct = (entryState.minutes / 1439) * 100;
-    const accent = isDrink ? "#2563eb" : "#d97706";
     scrubberThumb.style.left = `${pct}%`;
-    scrubberThumb.style.backgroundColor = accent;
+    scrubberThumb.style.backgroundColor = cfg.accent;
     scrubberFill.style.width = `${pct}%`;
-    scrubberFill.style.backgroundColor = accent;
+    scrubberFill.style.backgroundColor = cfg.accent;
     timeScrubber.setAttribute("aria-valuenow", String(entryState.minutes));
+
+    // Custom stepper controls & unit
+    customUnitLabel.textContent = cfg.unit;
+    customMinusBtn.textContent = `−${formatNumberDE(cfg.step)}`;
+    customPlusBtn.textContent = `+${formatNumberDE(cfg.step)}`;
+    customAmountInput.min = String(cfg.min);
+    customAmountInput.max = String(cfg.max);
+    customAmountInput.step = entryState.type === "salt" ? "0.1" : "10";
 
     // Render 5 color-graded 1-tap amount buttons
     amountPresetsEl.innerHTML = "";
-    for (const ml of PRESET_AMOUNTS) {
+    for (const val of cfg.presets) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "amount-btn";
-      btn.dataset.amount = String(ml);
-      btn.style.backgroundColor = getColorForAmount(entryState.type, ml);
-      btn.style.color = getTextColorForAmount(entryState.type, ml);
-      btn.innerHTML = `<span class="amount-btn-val">${ml}</span><span class="amount-btn-unit">ml</span>`;
+      btn.dataset.amount = String(val);
+      btn.style.backgroundColor = getColorForAmount(entryState.type, val);
+      btn.style.color = getTextColorForAmount(entryState.type, val);
+      btn.innerHTML = `<span class="amount-btn-val">${formatNumberDE(val)}</span><span class="amount-btn-unit">${cfg.unit}</span>`;
       amountPresetsEl.appendChild(btn);
     }
   }
 
-  function commitEntry(amountMl) {
-    const cleanAmount = Math.max(10, Math.min(3000, Math.round(Number(amountMl) || 0)));
-    if (!cleanAmount) return;
+  function commitEntry(rawAmount) {
+    const cfg = TYPE_CONFIG[entryState.type];
+    const parsed = Number(String(rawAmount).replace(",", "."));
+    if (!parsed || Number.isNaN(parsed)) return;
+    const clamped = Math.max(cfg.min, Math.min(cfg.max, parsed));
+    const cleanAmount =
+      entryState.type === "salt" ? Math.round(clamped * 10) / 10 : Math.round(clamped);
 
     const isToday = entryState.dateKey === getOffsetDateKey(0);
     if (!isToday) {
@@ -533,11 +629,12 @@
     renderTimeline(entryState.dateKey);
     if (openDayKey === entryState.dateKey) renderDayDetail(openDayKey);
 
-    const icon = newEntry.type === "drink" ? "💧" : "●";
-    showToast(`${icon} ${newEntry.amount} ml · ${formatMinutes(newEntry.minutes)}`, true);
+    showToast(
+      `${cfg.icon} ${formatAmountWithUnit(newEntry.type, newEntry.amount)} · ${formatMinutes(newEntry.minutes)}`,
+      true
+    );
 
     if (entryState.multiMode) {
-      // Advance time slightly if logging chronologically, keep sheet ready for next entry
       entryState.minutes = Math.min(1435, entryState.minutes + 60);
       syncEntrySheetUI();
     } else {
@@ -561,7 +658,6 @@
   function updateTimeFromClientX(clientX) {
     const rect = timeScrubber.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    // Snap to 15-minute steps for super clean & fast thumb scrubbing
     const rawMins = Math.round((ratio * 1435) / 15) * 15;
     entryState.minutes = Math.max(0, Math.min(1435, rawMins));
     syncEntrySheetUI();
@@ -608,13 +704,15 @@
 
     let drinkSum = 0;
     let urineSum = 0;
+    let saltSum = 0;
     for (const item of dayItems) {
       if (item.type === "drink") drinkSum += item.amount;
-      else urineSum += item.amount;
+      else if (item.type === "urine") urineSum += item.amount;
+      else if (item.type === "salt") saltSum += item.amount;
     }
 
     daySheetTitle.textContent = formatFullDate(dateKey);
-    daySheetSummary.textContent = `💧 ${drinkSum} ml   ·   ● ${urineSum} ml   (${dayItems.length} Einträge)`;
+    daySheetSummary.textContent = `💧 ${Math.round(drinkSum)} ml  ·  ● ${Math.round(urineSum)} ml  ·  ◆ ${formatNumberDE(saltSum)} g`;
 
     dayEntriesList.innerHTML = "";
     if (dayItems.length === 0) {
@@ -623,19 +721,19 @@
     }
 
     for (const item of dayItems) {
+      const cfg = TYPE_CONFIG[item.type] || TYPE_CONFIG.drink;
       const el = document.createElement("div");
       el.className = "day-entry-item";
       el.dataset.id = item.id;
       const swatchColor = getColorForAmount(item.type, item.amount);
-      const label = item.type === "drink" ? "Trinken" : "Urinieren";
       el.innerHTML = `
         <div class="day-entry-left">
           <span class="entry-swatch" style="background:${swatchColor}"></span>
           <span class="entry-time">${formatMinutes(item.minutes)}</span>
-          <span class="entry-type">${label}</span>
+          <span class="entry-type">${cfg.label}</span>
         </div>
         <div class="day-entry-right">
-          <span class="entry-amount">${item.amount} ml</span>
+          <span class="entry-amount">${formatAmountWithUnit(item.type, item.amount)}</span>
           <button type="button" class="entry-delete-icon" data-delete-id="${item.id}" aria-label="Löschen">✕</button>
         </div>
       `;
@@ -670,13 +768,15 @@
     const sorted = [...entries].sort((a, b) =>
       a.date === b.date ? a.minutes - b.minutes : b.date.localeCompare(a.date)
     );
-    const rows = [["Datum", "Uhrzeit", "Typ", "Menge_ml"]];
+    const rows = [["Datum", "Uhrzeit", "Typ", "Menge", "Einheit"]];
     for (const e of sorted) {
+      const cfg = TYPE_CONFIG[e.type] || TYPE_CONFIG.drink;
       rows.push([
         e.date,
         formatMinutes(e.minutes),
-        e.type === "drink" ? "Trinken" : "Urinieren",
-        String(e.amount)
+        cfg.label,
+        formatNumberDE(e.amount),
+        cfg.unit
       ]);
     }
     const csv = "\uFEFF" + rows.map((r) => r.join(";")).join("\n");
@@ -687,7 +787,7 @@
   function exportJSON() {
     const payload = {
       app: "TrinkTracker",
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       entries
     };
@@ -706,7 +806,9 @@
     const demo = [];
     const drinkHours = [7.5, 9.5, 11.5, 13.5, 16, 18.5, 20.5];
     const urineHours = [7, 10.5, 13, 15.5, 18, 21, 22.8];
-    const amounts = [100, 150, 200, 250, 300, 350, 400, 500];
+    const saltHours = [8, 12.8, 19];
+    const liquidAmounts = [100, 150, 200, 250, 300, 350, 400, 500];
+    const saltAmounts = [0.5, 1, 1.5, 2, 3, 4];
     const nowMins = getCurrentMinutes();
 
     for (let dayOffset = 0; dayOffset < 35; dayOffset++) {
@@ -720,7 +822,7 @@
           date: dateKey,
           type: "drink",
           minutes: mins,
-          amount: amounts[Math.floor(Math.random() * amounts.length)]
+          amount: liquidAmounts[Math.floor(Math.random() * liquidAmounts.length)]
         });
       }
       for (const h of urineHours) {
@@ -732,7 +834,19 @@
           date: dateKey,
           type: "urine",
           minutes: mins,
-          amount: amounts[Math.floor(Math.random() * 6)]
+          amount: liquidAmounts[Math.floor(Math.random() * 6)]
+        });
+      }
+      for (const h of saltHours) {
+        if (Math.random() < 0.22) continue;
+        const mins = Math.max(15, Math.min(1420, Math.round(h * 60 + (Math.random() * 60 - 30))));
+        if (dayOffset === 0 && mins > nowMins) continue;
+        demo.push({
+          id: generateId(),
+          date: dateKey,
+          type: "salt",
+          minutes: mins,
+          amount: saltAmounts[Math.floor(Math.random() * saltAmounts.length)]
         });
       }
     }
@@ -814,7 +928,12 @@
   typeSwitch.addEventListener("click", (e) => {
     const btn = e.target.closest(".seg-btn");
     if (!btn) return;
-    entryState.type = btn.dataset.type;
+    const nextType = btn.dataset.type;
+    if (!VALID_TYPES.has(nextType) || nextType === entryState.type) return;
+    entryState.type = nextType;
+    if (!entryState.editId) {
+      customAmountInput.value = String(TYPE_CONFIG[nextType].defaultCustom);
+    }
     syncEntrySheetUI();
   });
 
@@ -847,23 +966,27 @@
   });
 
   customMinusBtn.addEventListener("click", () => {
-    const val = Math.max(50, (Number(customAmountInput.value) || 250) - 50);
-    customAmountInput.value = String(val);
+    const cfg = TYPE_CONFIG[entryState.type];
+    const current = Number(String(customAmountInput.value).replace(",", ".")) || cfg.defaultCustom;
+    const next = Math.max(cfg.min, Math.round((current - cfg.step) * 10) / 10);
+    customAmountInput.value = String(next);
   });
 
   customPlusBtn.addEventListener("click", () => {
-    const val = Math.min(2000, (Number(customAmountInput.value) || 250) + 50);
-    customAmountInput.value = String(val);
+    const cfg = TYPE_CONFIG[entryState.type];
+    const current = Number(String(customAmountInput.value).replace(",", ".")) || cfg.defaultCustom;
+    const next = Math.min(cfg.max, Math.round((current + cfg.step) * 10) / 10);
+    customAmountInput.value = String(next);
   });
 
   customSaveBtn.addEventListener("click", () => {
-    commitEntry(Number(customAmountInput.value));
+    commitEntry(customAmountInput.value);
   });
 
   customAmountInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      commitEntry(Number(customAmountInput.value));
+      commitEntry(customAmountInput.value);
     }
   });
 
@@ -903,6 +1026,10 @@
     if (openDayKey) openQuickEntry(openDayKey, "urine", null);
   });
 
+  dayAddSaltBtn.addEventListener("click", () => {
+    if (openDayKey) openQuickEntry(openDayKey, "salt", null);
+  });
+
   // Menu Sheet events
   menuBtn.addEventListener("click", openMenu);
   menuCloseBtn.addEventListener("click", closeMenu);
@@ -922,20 +1049,22 @@
         const parsed = JSON.parse(String(reader.result));
         const list = Array.isArray(parsed) ? parsed : parsed.entries;
         if (!Array.isArray(list)) throw new Error("Invalid format");
-        const valid = list.filter(
-          (x) =>
-            x &&
-            typeof x.date === "string" &&
-            (x.type === "drink" || x.type === "urine") &&
-            typeof x.minutes === "number" &&
-            typeof x.amount === "number"
-        ).map((x) => ({
-          id: typeof x.id === "string" ? x.id : generateId(),
-          date: x.date,
-          type: x.type,
-          minutes: x.minutes,
-          amount: x.amount
-        }));
+        const valid = list
+          .filter(
+            (x) =>
+              x &&
+              typeof x.date === "string" &&
+              VALID_TYPES.has(x.type) &&
+              typeof x.minutes === "number" &&
+              typeof x.amount === "number"
+          )
+          .map((x) => ({
+            id: typeof x.id === "string" ? x.id : generateId(),
+            date: x.date,
+            type: x.type,
+            minutes: x.minutes,
+            amount: x.amount
+          }));
         entries = valid;
         visibleDays = computeInitialVisibleDays();
         saveEntries();
