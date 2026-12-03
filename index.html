@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>TrinkTracker</title>
+
+  <!-- iOS PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TrinkTracker" />
+  <meta name="theme-color" content="#F5F6F8" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Compact Top Header -->
+    <header class="top-bar">
+      <div class="top-bar-row">
+        <div class="brand">
+          <span class="brand-title">TrinkTracker</span>
+          <div class="mini-legend" aria-label="Farbskala: hell = wenig, dunkel = viel">
+            <span class="legend-group" title="Trinken: hell = wenig, dunkel = viel">
+              <span class="legend-icon drink-text">💧</span>
+              <span class="legend-ramp drink-ramp"></span>
+            </span>
+            <span class="legend-group" title="Urinieren: hell = wenig, dunkel = viel">
+              <span class="legend-icon urine-text">●</span>
+              <span class="legend-ramp urine-ramp"></span>
+            </span>
+          </div>
+        </div>
+        <button id="menuBtn" class="icon-btn" type="button" aria-label="Einstellungen und Export">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"></circle>
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"></circle>
+            <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 24h Time Axis aligned with timeline rows -->
+      <div class="axis-bar" aria-hidden="true">
+        <div class="axis-edge-spacer"></div>
+        <div class="axis-track">
+          <span class="axis-tick" style="left: 0%">0</span>
+          <span class="axis-tick" style="left: 25%">6</span>
+          <span class="axis-tick" style="left: 50%">12</span>
+          <span class="axis-tick" style="left: 75%">18</span>
+          <span class="axis-tick axis-tick-end" style="left: 100%">24</span>
+        </div>
+        <div class="axis-total-label">ml</div>
+      </div>
+    </header>
+
+    <!-- Scrollable Day-Row Timeline (~30 days fit on iPhone 13 mini) -->
+    <main id="timelineScroll" class="timeline-scroll" aria-label="Tagesverlauf">
+      <div id="timelineList" class="timeline-list"></div>
+      <div class="timeline-footer">
+        <button id="loadMoreBtn" class="load-more-btn" type="button">+ 30 ältere Tage anzeigen</button>
+      </div>
+    </main>
+
+    <!-- Bottom 3-Day Quick Entry Dock: Heute, Gestern, Vorgestern -->
+    <footer class="quick-dock" aria-label="Schnelleingabe für Heute, Gestern und Vorgestern">
+      <div id="quickDockGrid" class="quick-dock-grid">
+        <!-- Rendered by JS for Heute (0), Gestern (1), Vorgestern (2) -->
+      </div>
+    </footer>
+  </div>
+
+  <!-- Undo Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toastText" class="toast-text"></span>
+    <button id="toastUndoBtn" class="toast-undo hidden" type="button">Rückgängig</button>
+  </div>
+
+  <!-- Quick Entry Sheet (1-tap amount + 24h time scrubber) -->
+  <div id="entryBackdrop" class="sheet-backdrop hidden" aria-hidden="true">
+    <div id="entrySheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="entryTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title-wrap">
+          <h2 id="entryTitle" class="sheet-title">Trinken</h2>
+          <span id="entryDateLabel" class="sheet-subtitle">Heute, 03.12.</span>
+        </div>
+        <div class="sheet-header-actions">
+          <button id="multiModeBtn" class="chip-toggle" type="button" title="Fenster für mehrere Einträge offen lassen">
+            Serie
+          </button>
+          <button id="entryCloseBtn" class="sheet-close-btn" type="button" aria-label="Schließen">✕</button>
+        </div>
+      </div>
+
+      <!-- Quick Type & Day Switcher inside sheet -->
+      <div class="sheet-switchers">
+        <div class="segmented" id="typeSwitch">
+          <button type="button" class="seg-btn" data-type="drink">💧 Trinken</button>
+          <button type="button" class="seg-btn" data-type="urine">● Urinieren</button>
+        </div>
+      </div>
+
+      <!-- Time Picker + Interactive 24h Scrub Bar -->
+      <div class="time-section">
+        <div class="time-top-row">
+          <span class="section-label">Zeitpunkt</span>
+          <label class="time-display-wrap" title="Tippen für genaue Minuten">
+            <span id="timeDisplay" class="time-display">12:00</span>
+            <input id="nativeTimeInput" class="native-time-input" type="time" step="60" />
+          </label>
+          <div class="time-nudges">
+            <button type="button" class="nudge-btn" data-delta="-60">-1h</button>
+            <button type="button" class="nudge-btn" data-delta="-15">-15m</button>
+            <button type="button" class="nudge-btn" data-delta="15">+15m</button>
+            <button type="button" class="nudge-btn" id="timeNowBtn" data-delta="now">Jetzt</button>
+          </div>
+        </div>
+
+        <div id="timeScrubber" class="time-scrubber" role="slider" aria-label="Uhrzeit wählen" aria-valuemin="0" aria-valuemax="1435" aria-valuenow="720" tabindex="0">
+          <div class="scrubber-track">
+            <div class="scrubber-grid"></div>
+            <div id="scrubberFill" class="scrubber-fill"></div>
+            <div id="scrubberThumb" class="scrubber-thumb"></div>
+          </div>
+          <div class="scrubber-labels">
+            <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Amount 1-Tap Color-Graded Buttons -->
+      <div class="amount-section">
+        <div class="amount-label-row">
+          <span class="section-label">Menge (1× tippen = sofort speichern)</span>
+        </div>
+        <div id="amountPresets" class="amount-grid">
+          <!-- 5 color-graded buttons rendered by JS -->
+        </div>
+
+        <!-- Custom Amount Controls -->
+        <div class="custom-amount-row">
+          <button id="customMinusBtn" class="step-btn" type="button" aria-label="50 ml weniger">−50</button>
+          <div class="custom-input-wrap">
+            <input id="customAmountInput" class="custom-amount-input" type="number" inputmode="numeric" min="10" max="2000" step="10" value="250" />
+            <span class="custom-unit">ml</span>
+          </div>
+          <button id="customPlusBtn" class="step-btn" type="button" aria-label="50 ml mehr">+50</button>
+          <button id="customSaveBtn" class="primary-save-btn" type="button">Speichern</button>
+        </div>
+
+        <button id="entryDeleteBtn" class="danger-link-btn hidden" type="button">Diesen Eintrag löschen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Day Detail Sheet (opens when tapping any timeline row) -->
+  <div id="dayBackdrop" class="sheet-backdrop hidden" aria-hidden="true">
+    <div id="daySheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="daySheetTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title-wrap">
+          <h2 id="daySheetTitle" class="sheet-title">Donnerstag, 03. Dez</h2>
+          <span id="daySheetSummary" class="sheet-subtitle"></span>
+        </div>
+        <button id="dayCloseBtn" class="sheet-close-btn" type="button" aria-label="Schließen">✕</button>
+      </div>
+
+      <div id="dayEntriesList" class="day-entries-list"></div>
+
+      <div class="day-sheet-actions">
+        <button id="dayAddDrinkBtn" class="day-add-btn drink-btn" type="button">💧 + Trinken</button>
+        <button id="dayAddUrineBtn" class="day-add-btn urine-btn" type="button">● + Urinieren</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Export Sheet -->
+  <div id="menuBackdrop" class="sheet-backdrop hidden" aria-hidden="true">
+    <div id="menuSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title-wrap">
+          <h2 id="menuTitle" class="sheet-title">TrinkTracker</h2>
+          <span class="sheet-subtitle">Lokale Speicherung · Offline-fähig</span>
+        </div>
+        <button id="menuCloseBtn" class="sheet-close-btn" type="button" aria-label="Schließen">✕</button>
+      </div>
+
+      <div class="legend-card">
+        <div class="legend-card-title">Farbskala (hell = wenig · dunkel = viel)</div>
+        <div class="legend-scale-row">
+          <span class="legend-scale-name">💧 Trinken</span>
+          <div id="drinkScalePreview" class="legend-swatches"></div>
+        </div>
+        <div class="legend-scale-row">
+          <span class="legend-scale-name">● Urinieren</span>
+          <div id="urineScalePreview" class="legend-swatches"></div>
+        </div>
+      </div>
+
+      <div class="menu-actions">
+        <button id="exportCsvBtn" class="menu-btn" type="button">
+          <span>CSV exportieren (Tabelle / Arzt)</span>
+          <span class="menu-chevron">↓</span>
+        </button>
+        <button id="exportJsonBtn" class="menu-btn" type="button">
+          <span>Backup speichern (JSON)</span>
+          <span class="menu-chevron">↓</span>
+        </button>
+        <label class="menu-btn menu-btn-file">
+          <span>Backup wiederherstellen (JSON)</span>
+          <span class="menu-chevron">↑</span>
+          <input id="importJsonInput" type="file" accept="application/json,.json" hidden />
+        </label>
+        <button id="loadDemoBtn" class="menu-btn" type="button">
+          <span>Beispieldaten laden (35 Tage)</span>
+          <span class="menu-chevron">✦</span>
+        </button>
+        <button id="clearAllBtn" class="menu-btn menu-btn-danger" type="button">
+          <span>Alle Einträge löschen</span>
+          <span class="menu-chevron">✕</span>
+        </button>
+      </div>
+
+      <p class="menu-hint">
+        Tipp für iPhone: In Safari auf <strong>Teilen</strong> → <strong>Zum Home-Bildschirm</strong> tippen, um TrinkTracker wie eine echte App zu nutzen. Tippe auf eine beliebige Tageszeile, um Details anzuzeigen oder Einträge zu bearbeiten.
+      </p>
+    </div>
+  </div>
+
+  <script defer src="./app.js"></script>
+</body>
+</html>

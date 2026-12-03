@@ -1,0 +1,26 @@
+{
+  "name": "TrinkTracker",
+  "short_name": "TrinkTracker",
+  "description": "Schnelles Trink- und Urinier-Tagebuch mit kompakter 30-Tage-Ansicht",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F3F5F8",
+  "theme_color": "#F3F5F8",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
