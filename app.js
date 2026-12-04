@@ -220,29 +220,39 @@
   }
 
   /* ==================== COLOR INTERPOLATION ==================== */
-  function getColorForAmount(type, amount) {
+  function getRgbForAmount(type, amount) {
     const cfg = TYPE_CONFIG[type] || TYPE_CONFIG.drink;
     const stops = cfg.stops;
     const v = Math.max(stops[0].val, Number(amount) || stops[0].val);
     if (v <= stops[0].val) {
-      return `rgb(${stops[0].rgb.join(",")})`;
+      return stops[0].rgb;
     }
     const last = stops[stops.length - 1];
     if (v >= last.val) {
-      return `rgb(${last.rgb.join(",")})`;
+      return last.rgb;
     }
     for (let i = 0; i < stops.length - 1; i++) {
       const a = stops[i];
       const b = stops[i + 1];
       if (v >= a.val && v <= b.val) {
         const t = (v - a.val) / (b.val - a.val);
-        const r = Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * t);
-        const g = Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * t);
-        const bl = Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * t);
-        return `rgb(${r},${g},${bl})`;
+        return [
+          Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * t),
+          Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * t),
+          Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * t)
+        ];
       }
     }
-    return `rgb(${last.rgb.join(",")})`;
+    return last.rgb;
+  }
+
+  function getColorForAmount(type, amount) {
+    return `rgb(${getRgbForAmount(type, amount).join(",")})`;
+  }
+
+  function getFadeGradientForAmount(type, amount) {
+    const [r, g, b] = getRgbForAmount(type, amount);
+    return `linear-gradient(to right, rgba(${r},${g},${b},1) 0%, rgba(${r},${g},${b},1) 12%, rgba(${r},${g},${b},0.65) 38%, rgba(${r},${g},${b},0.22) 72%, rgba(${r},${g},${b},0) 100%)`;
   }
 
   function getTextColorForAmount(type, amount) {
@@ -376,9 +386,9 @@
       for (const item of dayItems) {
         const mark = document.createElement("span");
         mark.className = "event-mark";
-        const pct = Math.max(1.2, Math.min(98.8, (item.minutes / 1440) * 100));
+        const pct = Math.max(0, Math.min(98.5, (item.minutes / 1440) * 100));
         mark.style.left = `${pct}%`;
-        mark.style.backgroundColor = getColorForAmount(item.type, item.amount);
+        mark.style.background = getFadeGradientForAmount(item.type, item.amount);
 
         if (item.type === "drink") {
           drinkSum += item.amount;
