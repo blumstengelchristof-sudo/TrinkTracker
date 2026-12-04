@@ -14,18 +14,19 @@
       label: "Trinken",
       icon: "💧",
       unit: "ml",
-      presets: [100, 200, 300, 400, 500],
+      presets: [100, 200, 300, 400, 500, 1000],
       step: 50,
       defaultCustom: 250,
       min: 10,
       max: 3000,
       accent: "#2563eb",
       stops: [
-        { val: 100, rgb: [186, 230, 253] }, // #bae6fd
-        { val: 200, rgb: [96, 165, 250] },  // #60a5fa
-        { val: 300, rgb: [37, 99, 235] },   // #2563eb
-        { val: 400, rgb: [29, 78, 216] },   // #1d4ed8
-        { val: 500, rgb: [30, 58, 138] }    // #1e3a8a
+        { val: 100, rgb: [186, 230, 253] },  // #bae6fd
+        { val: 200, rgb: [96, 165, 250] },   // #60a5fa
+        { val: 300, rgb: [37, 99, 235] },    // #2563eb
+        { val: 400, rgb: [29, 78, 216] },    // #1d4ed8
+        { val: 500, rgb: [30, 58, 138] },    // #1e3a8a
+        { val: 1000, rgb: [15, 23, 72] }     // #0f1748
       ]
     },
     urine: {
@@ -496,11 +497,13 @@
       { type: "salt", el: saltScalePreview }
     ];
     for (const t of targets) {
+      const presets = TYPE_CONFIG[t.type].presets;
       t.el.innerHTML = "";
-      for (const val of TYPE_CONFIG[t.type].presets) {
+      t.el.style.gridTemplateColumns = `repeat(${presets.length}, 1fr)`;
+      for (const val of presets) {
         const pill = document.createElement("span");
         pill.className = "legend-swatch-pill";
-        pill.textContent = formatNumberDE(val);
+        pill.textContent = t.type === "drink" && val === 1000 ? "1L" : formatNumberDE(val);
         pill.style.backgroundColor = getColorForAmount(t.type, val);
         pill.style.color = getTextColorForAmount(t.type, val);
         t.el.appendChild(pill);
@@ -579,8 +582,9 @@
     customAmountInput.max = String(cfg.max);
     customAmountInput.step = entryState.type === "salt" ? "0.1" : "10";
 
-    // Render 5 color-graded 1-tap amount buttons
+    // Render color-graded 1-tap amount buttons
     amountPresetsEl.innerHTML = "";
+    amountPresetsEl.style.gridTemplateColumns = `repeat(${cfg.presets.length}, 1fr)`;
     for (const val of cfg.presets) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -588,7 +592,10 @@
       btn.dataset.amount = String(val);
       btn.style.backgroundColor = getColorForAmount(entryState.type, val);
       btn.style.color = getTextColorForAmount(entryState.type, val);
-      btn.innerHTML = `<span class="amount-btn-val">${formatNumberDE(val)}</span><span class="amount-btn-unit">${cfg.unit}</span>`;
+      const isOneLiter = entryState.type === "drink" && val === 1000;
+      const valLabel = isOneLiter ? "1" : formatNumberDE(val);
+      const unitLabel = isOneLiter ? "L" : cfg.unit;
+      btn.innerHTML = `<span class="amount-btn-val">${valLabel}</span><span class="amount-btn-unit">${unitLabel}</span>`;
       amountPresetsEl.appendChild(btn);
     }
   }

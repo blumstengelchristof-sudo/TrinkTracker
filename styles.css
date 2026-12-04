@@ -949,7 +949,7 @@ body {
 .amount-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  gap: 5px;
   margin-bottom: 10px;
 }
 
@@ -957,7 +957,7 @@ body {
   appearance: none;
   border: 1px solid rgba(15, 23, 42, 0.1);
   border-radius: 12px;
-  padding: 12px 4px;
+  padding: 12px 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -972,7 +972,7 @@ body {
 }
 
 .amount-btn-val {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
