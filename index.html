@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -195,7 +195,7 @@
       <div class="sheet-header">
         <div class="sheet-title-wrap">
           <h2 id="menuTitle" class="sheet-title">TrinkTracker</h2>
-          <span class="sheet-subtitle">Lokale Speicherung · Offline-fähig</span>
+          <span class="sheet-subtitle">Version 4 · Lokale Speicherung · Offline-fähig</span>
         </div>
         <button id="menuCloseBtn" class="sheet-close-btn" type="button" aria-label="Schließen">✕</button>
       </div>
@@ -217,6 +217,10 @@
       </div>
 
       <div class="menu-actions">
+        <button id="checkUpdateBtn" class="menu-btn" type="button">
+          <span>App aktualisieren (Daten bleiben erhalten)</span>
+          <span class="menu-chevron">↻</span>
+        </button>
         <button id="exportCsvBtn" class="menu-btn" type="button">
           <span>CSV exportieren (Tabelle / Arzt)</span>
           <span class="menu-chevron">↓</span>
@@ -246,6 +250,6 @@
     </div>
   </div>
 
-  <script defer src="./app.js"></script>
+  <script defer src="./app.js?v=4"></script>
 </body>
 </html>

@@ -135,6 +135,7 @@
   const urineScalePreview = document.getElementById("urineScalePreview");
   const saltScalePreview = document.getElementById("saltScalePreview");
   const exportCsvBtn = document.getElementById("exportCsvBtn");
+  const checkUpdateBtn = document.getElementById("checkUpdateBtn");
   const exportJsonBtn = document.getElementById("exportJsonBtn");
   const importJsonInput = document.getElementById("importJsonInput");
   const loadDemoBtn = document.getElementById("loadDemoBtn");
@@ -1055,6 +1056,23 @@
   });
 
   exportCsvBtn.addEventListener("click", exportCSV);
+  checkUpdateBtn.addEventListener("click", async () => {
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      }
+    } catch {
+      // Ignore cache API errors
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("v", String(Date.now()));
+    window.location.replace(url.toString());
+  });
   exportJsonBtn.addEventListener("click", exportJSON);
 
   importJsonInput.addEventListener("change", (e) => {
@@ -1135,10 +1153,28 @@
     renderTimeline();
   }, 60000);
 
-  // Register Service Worker when served over HTTP(S)
+  // Register Service Worker with updateViaCache: "none" and auto-refresh on update
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    let swRegistration = null;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker
+        .register("./sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          swRegistration = reg;
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && swRegistration) {
+        swRegistration.update().catch(() => {});
+      }
     });
   }
 
