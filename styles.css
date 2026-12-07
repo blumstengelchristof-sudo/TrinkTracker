@@ -32,8 +32,7 @@
   --row-height: 18px;
   --row-gap: 1px;
   --edge-width: 3px;
-  --total-ml-width: 30px;
-  --total-salt-width: 22px;
+  --total-col-width: 40px;
 }
 
 *,
@@ -206,30 +205,15 @@ body {
   transform: translateX(-100%);
 }
 
-.axis-totals-head {
-  width: calc(var(--total-ml-width) + var(--total-salt-width));
+.axis-total-label {
+  width: var(--total-col-width);
   flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  text-align: right;
   font-size: 8.5px;
-  font-weight: 600;
-  color: var(--text-faint);
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-right: 3px;
   line-height: 1;
-}
-
-.axis-total-ml {
-  width: var(--total-ml-width);
-  text-align: right;
-  padding-right: 2px;
-}
-
-.axis-total-salt {
-  width: var(--total-salt-width);
-  text-align: right;
-  padding-right: 2px;
-  color: var(--salt-accent);
-  opacity: 0.75;
 }
 
 /* ==================== SCROLLABLE TIMELINE ==================== */
@@ -408,38 +392,23 @@ body {
   z-index: 2;
 }
 
-/* Compact totals: ml (drink/klo stacked) + g (salt) side by side */
+/* Single clearly readable total value right next to the 24h stripes */
 .day-totals {
-  width: calc(var(--total-ml-width) + var(--total-salt-width));
+  width: var(--total-col-width);
   flex: 0 0 auto;
-  display: flex;
-  align-items: stretch;
-  border-left: 0.5px solid rgba(15, 23, 42, 0.055);
-  font-variant-numeric: tabular-nums;
-}
-
-.day-totals-ml {
-  width: var(--total-ml-width);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-end;
-  padding-right: 2px;
-}
-
-.day-totals-salt {
-  width: var(--total-salt-width);
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 3px;
-  border-left: 0.5px solid rgba(15, 23, 42, 0.045);
+  padding-right: 4px;
+  padding-left: 2px;
+  border-left: 0.5px solid rgba(15, 23, 42, 0.06);
+  font-variant-numeric: tabular-nums;
 }
 
 .total-val {
-  font-size: 7.8px;
+  font-size: 10.5px;
   font-weight: 700;
-  line-height: 8.4px;
+  line-height: 1;
   letter-spacing: -0.02em;
 }
 
@@ -451,9 +420,20 @@ body {
   color: #b45309;
 }
 
+.total-diff-pos {
+  color: #0f766e;
+}
+
+.total-diff-neg {
+  color: #c2410c;
+}
+
+.total-diff-zero {
+  color: #475569;
+}
+
 .total-salt {
   color: #be185d;
-  font-size: 7.8px;
 }
 
 .total-empty {
@@ -590,6 +570,70 @@ body {
   font-size: 12.5px;
   font-weight: 700;
   opacity: 0.7;
+}
+
+/* Metric selector card in 3rd column of quick dock */
+.metric-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  flex: 1 1 auto;
+}
+
+.metric-btn {
+  appearance: none;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  background: #ffffff;
+  color: var(--text-muted);
+  border-radius: 7px;
+  padding: 2px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  transition: transform 0.08s ease, background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.metric-btn:active {
+  transform: scale(0.95);
+}
+
+.metric-btn-icon {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.metric-btn-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
+.metric-btn.active-drink {
+  background: var(--drink-accent);
+  border-color: var(--drink-accent);
+  color: #ffffff;
+}
+
+.metric-btn.active-urine {
+  background: var(--urine-accent);
+  border-color: var(--urine-accent);
+  color: #ffffff;
+}
+
+.metric-btn.active-diff {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+.metric-btn.active-salt {
+  background: var(--salt-accent);
+  border-color: var(--salt-accent);
+  color: #ffffff;
 }
 
 /* ==================== TOAST ==================== */

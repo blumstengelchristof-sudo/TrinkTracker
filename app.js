@@ -2,7 +2,15 @@
   "use strict";
 
   const STORAGE_KEY = "trinktracker_entries_v1";
+  const METRIC_STORAGE_KEY = "trinktracker_metric_v1";
   const VALID_TYPES = new Set(["drink", "urine", "salt"]);
+  const VALID_METRICS = new Set(["drink", "urine", "diff", "salt"]);
+  const METRIC_META = {
+    drink: { axis: "ml", color: "#1d4ed8" },
+    urine: { axis: "ml", color: "#b45309" },
+    diff:  { axis: "± ml", color: "#0f766e" },
+    salt:  { axis: "g", color: "#be185d" }
+  };
   const MONTH_NAMES = [
     "Januar", "Februar", "März", "April", "Mai", "Juni",
     "Juli", "August", "September", "Oktober", "November", "Dezember"
@@ -69,6 +77,7 @@
 
   // App state
   let entries = loadEntries();
+  let selectedMetric = loadSelectedMetric();
   let visibleDays = computeInitialVisibleDays();
   let lastAction = null;
   let toastTimer = null;
@@ -88,6 +97,7 @@
   let openDayKey = null;
 
   // DOM references
+  const axisTotalLabel = document.getElementById("axisTotalLabel");
   const timelineList = document.getElementById("timelineList");
   const loadMoreBtn = document.getElementById("loadMoreBtn");
   const quickDockGrid = document.getElementById("quickDockGrid");
@@ -268,6 +278,25 @@
   }
 
   /* ==================== STORAGE ==================== */
+  function loadSelectedMetric() {
+    try {
+      const saved = localStorage.getItem(METRIC_STORAGE_KEY);
+      if (saved && VALID_METRICS.has(saved)) return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return "diff";
+  }
+
+  function saveSelectedMetric(metric) {
+    selectedMetric = metric;
+    try {
+      localStorage.setItem(METRIC_STORAGE_KEY, metric);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   function loadEntries() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -333,8 +362,11 @@
     const byDate = groupEntriesByDate();
     const todayKey = getOffsetDateKey(0);
     const yesterdayKey = getOffsetDateKey(1);
-    const dayBeforeKey = getOffsetDateKey(2);
     const nowPct = (getCurrentMinutes() / 1440) * 100;
+
+    const metricInfo = METRIC_META[selectedMetric] || METRIC_META.diff;
+    axisTotalLabel.textContent = metricInfo.axis;
+    axisTotalLabel.style.color = metricInfo.color;
 
     const frag = document.createDocumentFragment();
     let prevMonthKey = "";
@@ -366,7 +398,6 @@
       if (dow === 0 || dow === 6) row.classList.add("is-weekend");
       if (key === todayKey) row.classList.add("is-today");
       else if (key === yesterdayKey) row.classList.add("is-yesterday");
-      else if (key === dayBeforeKey) row.classList.add("is-daybefore");
       if (flashDateKey && key === flashDateKey) row.classList.add("flash-row");
 
       const edge = document.createElement("div");
@@ -420,34 +451,43 @@
 
       row.appendChild(track);
 
-      // Right totals: ml column (drink + klo stacked) & g column (salt)
+      // Single selected value right next to the 24h stripes
       const totals = document.createElement("div");
       totals.className = "day-totals";
 
-      const totalsMl = document.createElement("div");
-      totalsMl.className = "day-totals-ml";
+      const drinkRounded = Math.round(drinkSum);
+      const urineRounded = Math.round(urineSum);
+      const valSpan = document.createElement("span");
 
-      const drinkSpan = document.createElement("span");
-      drinkSpan.className = `total-val ${drinkSum > 0 ? "total-drink" : "total-empty"}`;
-      drinkSpan.textContent = drinkSum > 0 ? String(Math.round(drinkSum)) : "·";
+      if (selectedMetric === "drink") {
+        valSpan.className = `total-val ${drinkRounded > 0 ? "total-drink" : "total-empty"}`;
+        valSpan.textContent = drinkRounded > 0 ? String(drinkRounded) : "·";
+      } else if (selectedMetric === "urine") {
+        valSpan.className = `total-val ${urineRounded > 0 ? "total-urine" : "total-empty"}`;
+        valSpan.textContent = urineRounded > 0 ? String(urineRounded) : "·";
+      } else if (selectedMetric === "salt") {
+        valSpan.className = `total-val ${saltSum > 0 ? "total-salt" : "total-empty"}`;
+        valSpan.textContent = saltSum > 0 ? formatNumberDE(saltSum) : "·";
+      } else {
+        if (drinkRounded === 0 && urineRounded === 0) {
+          valSpan.className = "total-val total-empty";
+          valSpan.textContent = "·";
+        } else {
+          const diff = drinkRounded - urineRounded;
+          if (diff > 0) {
+            valSpan.className = "total-val total-diff-pos";
+            valSpan.textContent = `+${diff}`;
+          } else if (diff < 0) {
+            valSpan.className = "total-val total-diff-neg";
+            valSpan.textContent = `−${Math.abs(diff)}`;
+          } else {
+            valSpan.className = "total-val total-diff-zero";
+            valSpan.textContent = "0";
+          }
+        }
+      }
 
-      const urineSpan = document.createElement("span");
-      urineSpan.className = `total-val ${urineSum > 0 ? "total-urine" : "total-empty"}`;
-      urineSpan.textContent = urineSum > 0 ? String(Math.round(urineSum)) : "·";
-
-      totalsMl.appendChild(drinkSpan);
-      totalsMl.appendChild(urineSpan);
-
-      const totalsSalt = document.createElement("div");
-      totalsSalt.className = "day-totals-salt";
-
-      const saltSpan = document.createElement("span");
-      saltSpan.className = `total-val ${saltSum > 0 ? "total-salt" : "total-empty"}`;
-      saltSpan.textContent = saltSum > 0 ? formatNumberDE(saltSum) : "·";
-      totalsSalt.appendChild(saltSpan);
-
-      totals.appendChild(totalsMl);
-      totals.appendChild(totalsSalt);
+      totals.appendChild(valSpan);
       row.appendChild(totals);
 
       frag.appendChild(row);
@@ -460,8 +500,7 @@
   function renderQuickDock() {
     const days = [
       { offset: 0, label: "Heute", isToday: true },
-      { offset: 1, label: "Gestern", isToday: false },
-      { offset: 2, label: "Vorgestern", isToday: false }
+      { offset: 1, label: "Gestern", isToday: false }
     ];
 
     quickDockGrid.innerHTML = "";
@@ -489,6 +528,33 @@
       `;
       quickDockGrid.appendChild(card);
     }
+
+    // 3rd column: single displayed metric selector
+    const metrics = [
+      { id: "drink", icon: "💧", label: "Trinken" },
+      { id: "urine", icon: "●", label: "Klo" },
+      { id: "diff", icon: "±", label: "Diff" },
+      { id: "salt", icon: "◆", label: "Salz" }
+    ];
+    const metricCard = document.createElement("div");
+    metricCard.className = "day-field";
+    const metricButtonsHtml = metrics
+      .map((m) => {
+        const activeClass = selectedMetric === m.id ? ` active-${m.id}` : "";
+        return `<button type="button" class="metric-btn${activeClass}" data-metric="${m.id}">
+          <span class="metric-btn-icon">${m.icon}</span>
+          <span class="metric-btn-label">${m.label}</span>
+        </button>`;
+      })
+      .join("");
+    metricCard.innerHTML = `
+      <div class="day-field-header">
+        <span class="day-field-name">Wert</span>
+        <span class="day-field-date">Spalte</span>
+      </div>
+      <div class="metric-grid">${metricButtonsHtml}</div>
+    `;
+    quickDockGrid.appendChild(metricCard);
   }
 
   function renderScalePreviews() {
@@ -729,8 +795,13 @@
       else if (item.type === "salt") saltSum += item.amount;
     }
 
+    const drinkR = Math.round(drinkSum);
+    const urineR = Math.round(urineSum);
+    const diff = drinkR - urineR;
+    const diffStr = diff > 0 ? `+${diff}` : diff < 0 ? `−${Math.abs(diff)}` : "0";
+
     daySheetTitle.textContent = formatFullDate(dateKey);
-    daySheetSummary.textContent = `💧 ${Math.round(drinkSum)} ml  ·  ● ${Math.round(urineSum)} ml  ·  ◆ ${formatNumberDE(saltSum)} g`;
+    daySheetSummary.textContent = `💧 ${drinkR} · ● ${urineR} (Bilanz ${diffStr} ml) · ◆ ${formatNumberDE(saltSum)} g`;
 
     dayEntriesList.innerHTML = "";
     if (dayItems.length === 0) {
@@ -916,6 +987,16 @@
 
   /* ==================== EVENT WIRING ==================== */
   quickDockGrid.addEventListener("click", (e) => {
+    const metricBtn = e.target.closest(".metric-btn");
+    if (metricBtn) {
+      const nextMetric = metricBtn.dataset.metric;
+      if (VALID_METRICS.has(nextMetric) && nextMetric !== selectedMetric) {
+        saveSelectedMetric(nextMetric);
+        renderQuickDock();
+        renderTimeline();
+      }
+      return;
+    }
     const btn = e.target.closest(".quick-btn");
     if (!btn) return;
     openQuickEntry(btn.dataset.date, btn.dataset.type, null);

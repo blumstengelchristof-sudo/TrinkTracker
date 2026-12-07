@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -58,10 +58,7 @@
           <span class="axis-tick" style="left: 75%">18</span>
           <span class="axis-tick axis-tick-end" style="left: 100%">24</span>
         </div>
-        <div class="axis-totals-head">
-          <span class="axis-total-ml">ml</span>
-          <span class="axis-total-salt">g</span>
-        </div>
+        <div id="axisTotalLabel" class="axis-total-label">± ml</div>
       </div>
     </header>
 
@@ -73,8 +70,8 @@
       </div>
     </main>
 
-    <!-- Bottom 3-Day Quick Entry Dock: Heute, Gestern, Vorgestern -->
-    <footer class="quick-dock" aria-label="Schnelleingabe für Heute, Gestern und Vorgestern">
+    <!-- Bottom 3-Column Quick Dock: Heute, Gestern, Wert-Auswahl -->
+    <footer class="quick-dock" aria-label="Schnelleingabe für Heute, Gestern und Wert-Auswahl">
       <div id="quickDockGrid" class="quick-dock-grid">
         <!-- Rendered by JS for Heute (0), Gestern (1), Vorgestern (2) -->
       </div>
@@ -195,7 +192,7 @@
       <div class="sheet-header">
         <div class="sheet-title-wrap">
           <h2 id="menuTitle" class="sheet-title">TrinkTracker</h2>
-          <span class="sheet-subtitle">Version 4 · Lokale Speicherung · Offline-fähig</span>
+          <span class="sheet-subtitle">Version 6 · Lokale Speicherung · Offline-fähig</span>
         </div>
         <button id="menuCloseBtn" class="sheet-close-btn" type="button" aria-label="Schließen">✕</button>
       </div>
@@ -250,6 +247,6 @@
     </div>
   </div>
 
-  <script defer src="./app.js?v=4"></script>
+  <script defer src="./app.js?v=6"></script>
 </body>
 </html>
